@@ -48,6 +48,7 @@ captures/
 .idea/caches/
 .idea/codeStyles
 .idea/deploymentTargetDropDown.xml
+.idea/deploymentTargetSelector.xml
 
 # Keystore files
 *.jks

@@ -3,7 +3,6 @@ package jp.co.yuji.mydebugapplication.presentation.view.fragment.other
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ConfigurationInfo
-import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -48,33 +47,25 @@ class ActivityManagerFragment : BaseFragment(R.layout.fragment_common) {
         val list = ArrayList<CommonDto>()
 
         val activityManager = context?.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            val appTasks = activityManager.appTasks
-            for (appTask in appTasks) {
-                list.add(CommonDto(" === TaskInfo ===", ""))
-                val taskInfo = appTask.taskInfo
-                list.add(CommonDto("affiliatedTaskId", taskInfo.affiliatedTaskId.toString()))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    list.add(CommonDto("baseActivity", taskInfo.baseActivity?.toString().orEmpty()))
-                }
+        val appTasks = activityManager.appTasks
+        for (appTask in appTasks) {
+            list.add(CommonDto(" === TaskInfo ===", ""))
+            val taskInfo = appTask.taskInfo
+            list.add(CommonDto("affiliatedTaskId", taskInfo?.affiliatedTaskId.toString()))
+            list.add(CommonDto("baseActivity", taskInfo?.baseActivity?.toString().orEmpty()))
 
-                list.add(CommonDto("baseIntent", taskInfo.baseIntent.toString().orEmpty()))
-                list.add(CommonDto("description", taskInfo.description?.toString().orEmpty()))
-                list.add(CommonDto("id", taskInfo.id.toString()))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    list.add(CommonDto("numActivities", taskInfo.numActivities.toString()))
-                }
-                list.add(CommonDto("origActivity", taskInfo.origActivity?.toString().orEmpty()))
-                list.add(CommonDto("persistentId", taskInfo.persistentId.toString()))
-                list.add(CommonDto("taskDescription label", taskInfo.taskDescription?.label?.toString().orEmpty()))
+            list.add(CommonDto("baseIntent", taskInfo?.baseIntent.toString().orEmpty()))
+            list.add(CommonDto("description", taskInfo?.description?.toString().orEmpty()))
+            list.add(CommonDto("id", taskInfo?.id.toString()))
+            list.add(CommonDto("numActivities", taskInfo?.numActivities.toString()))
+            list.add(CommonDto("origActivity", taskInfo?.origActivity?.toString().orEmpty()))
+            list.add(CommonDto("persistentId", taskInfo?.persistentId.toString()))
+            list.add(CommonDto("taskDescription label", taskInfo?.taskDescription?.label.orEmpty()))
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    list.add(CommonDto("topActivity", taskInfo.topActivity?.toString().orEmpty()))
-                }
-            }
-            val size = activityManager.appTaskThumbnailSize
-            list.add(CommonDto("AppTaskThumbnailSize", size.toString()))
+            list.add(CommonDto("topActivity", taskInfo?.topActivity?.toString().orEmpty()))
         }
+        val size = activityManager.appTaskThumbnailSize
+        list.add(CommonDto("AppTaskThumbnailSize", size.toString()))
 
         val processErrorStateInfo = activityManager.processesInErrorState
         if (processErrorStateInfo != null) {

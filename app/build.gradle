@@ -8,7 +8,7 @@ def rootProject = project.rootProject
 android {
     signingConfigs {
     }
-    compileSdk 36
+    compileSdk = 37
     Properties properties = new Properties()
     properties.load(rootProject.file("local.properties").newDataInputStream())
     defaultConfig {

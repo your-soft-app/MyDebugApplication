@@ -54,16 +54,14 @@ class DisplayInfoFragment  : BaseFragment(R.layout.fragment_common) {
         val list = ArrayList<CommonDto>()
         list.add(CommonDto("DisplayId", display.displayId.toString()))
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-            list.add(CommonDto("isValid", display.isValid.toString()))
-            list.add(CommonDto("Flags", display.flags.toString()))
-            list.add(CommonDto("Name", display.name))
+        list.add(CommonDto("isValid", display.isValid.toString()))
+        list.add(CommonDto("Flags", display.flags.toString()))
+        list.add(CommonDto("Name", display.name))
 
-            val realSize = Point()
-            display.getRealSize(realSize)
-            list.add(CommonDto("RealSize x", realSize.x.toString()))
-            list.add(CommonDto("RealSize y", realSize.y.toString()))
-        }
+        val realSize = Point()
+        display.getRealSize(realSize)
+        list.add(CommonDto("RealSize x", realSize.x.toString()))
+        list.add(CommonDto("RealSize y", realSize.y.toString()))
         val size = Point()
         display.getSize(size)
         list.add(CommonDto("Size x", size.x.toString()))
@@ -82,44 +80,34 @@ class DisplayInfoFragment  : BaseFragment(R.layout.fragment_common) {
         list.add(CommonDto("DisplayMetrics.widthPixels", displayMetrics.widthPixels.toString()))
         list.add(CommonDto("DisplayMetrics.heightPixels", displayMetrics.heightPixels.toString()))
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-            val displayRealMetrics = DisplayMetrics()
-            windowManager.defaultDisplay.getRealMetrics(displayRealMetrics)
-            list.add(CommonDto("DisplayRealMetrics.widthPixels", displayRealMetrics.widthPixels.toString()))
-            list.add(CommonDto("DisplayRealMetrics.heightPixels", displayRealMetrics.heightPixels.toString()))
-        }
+        val displayRealMetrics = DisplayMetrics()
+        windowManager.defaultDisplay.getRealMetrics(displayRealMetrics)
+        list.add(CommonDto("DisplayRealMetrics.widthPixels", displayRealMetrics.widthPixels.toString()))
+        list.add(CommonDto("DisplayRealMetrics.heightPixels", displayRealMetrics.heightPixels.toString()))
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val mode = display.mode
-            list.add(CommonDto("Mode id", mode.modeId.toString()))
-            list.add(CommonDto("Mode physicalWidth", mode.physicalWidth.toString()))
-            list.add(CommonDto("Mode physicalHeight", mode.physicalHeight.toString()))
-            list.add(CommonDto("Mode refreshRate", mode.refreshRate.toString()))
-        }
+        val mode = display.mode
+        list.add(CommonDto("Mode id", mode.modeId.toString()))
+        list.add(CommonDto("Mode physicalWidth", mode.physicalWidth.toString()))
+        list.add(CommonDto("Mode physicalHeight", mode.physicalHeight.toString()))
+        list.add(CommonDto("Mode refreshRate", mode.refreshRate.toString()))
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val hdrCapabilities = display.hdrCapabilities
-            list.add(CommonDto("HdrCapabilities desiredMaxLuminance",
-                    hdrCapabilities.desiredMaxLuminance.toString()))
-            list.add(CommonDto("HdrCapabilities desiredMaxAverageLuminance",
-                    hdrCapabilities.desiredMaxAverageLuminance.toString()))
-            list.add(CommonDto("HdrCapabilities desiredMinLuminance",
-                    hdrCapabilities.desiredMinLuminance.toString()))
-        }
+        val hdrCapabilities = display.hdrCapabilities
+        list.add(CommonDto("HdrCapabilities desiredMaxLuminance",
+                hdrCapabilities?.desiredMaxLuminance.toString()))
+        list.add(CommonDto("HdrCapabilities desiredMaxAverageLuminance",
+                hdrCapabilities?.desiredMaxAverageLuminance.toString()))
+        list.add(CommonDto("HdrCapabilities desiredMinLuminance",
+                hdrCapabilities?.desiredMinLuminance.toString()))
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             list.add(CommonDto("isHdr", display.isHdr.toString()))
             list.add(CommonDto("isWideColorGamut", display.isWideColorGamut.toString()))
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            list.add(CommonDto("appVsyncOffsetNanos", display.appVsyncOffsetNanos.toString()))
-            list.add(CommonDto("presentationDeadlineNanos", display.presentationDeadlineNanos.toString()))
-        }
+        list.add(CommonDto("appVsyncOffsetNanos", display.appVsyncOffsetNanos.toString()))
+        list.add(CommonDto("presentationDeadlineNanos", display.presentationDeadlineNanos.toString()))
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
-            list.add(CommonDto("state", display.state.toString()))
-        }
+        list.add(CommonDto("state", display.state.toString()))
 
 
 

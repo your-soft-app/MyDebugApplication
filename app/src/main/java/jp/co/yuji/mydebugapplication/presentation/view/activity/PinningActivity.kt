@@ -3,9 +3,14 @@ package jp.co.yuji.mydebugapplication.presentation.view.activity
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import androidx.activity.compose.setContent
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.fragment.app.FragmentContainerView
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.ActivityPinningBinding
+import jp.co.yuji.mydebugapplication.presentation.view.compose.PinningActivityScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.other.PinningActivityFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Pinning Activity.
@@ -24,17 +29,42 @@ class PinningActivity : BaseActivity() {
         }
     }
 
-    private lateinit var binding: ActivityPinningBinding
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityPinningBinding.inflate(layoutInflater)
-        setContentView(binding.root)
 
-        // init view
-        val fragment = PinningActivityFragment.newInstance(intent.getIntExtra(ARG_KEY,
-                PinningActivityFragment.PinningType.PINNING.type))
-        supportFragmentManager.beginTransaction().replace(R.id.container, fragment).commit()
+        val pinningType = intent.getIntExtra(
+            ARG_KEY,
+            PinningActivityFragment.PinningType.PINNING.type,
+        )
+        setContent {
+            MyDebugApplicationTheme {
+                PinningActivityScreen { contentModifier ->
+                    AndroidView(
+                        modifier = contentModifier,
+                        factory = { context ->
+                            FragmentContainerView(context).apply {
+                                id = R.id.container
+                                addOnAttachStateChangeListener(
+                                    object : View.OnAttachStateChangeListener {
+                                        override fun onViewAttachedToWindow(view: View) {
+                                            view.removeOnAttachStateChangeListener(this)
+                                            if (supportFragmentManager.findFragmentById(R.id.container) == null) {
+                                                val fragment = PinningActivityFragment.newInstance(pinningType)
+                                                supportFragmentManager.beginTransaction()
+                                                    .replace(R.id.container, fragment)
+                                                    .commit()
+                                            }
+                                        }
+
+                                        override fun onViewDetachedFromWindow(view: View) = Unit
+                                    },
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
     }
 
 }

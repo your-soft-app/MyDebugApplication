@@ -4,54 +4,73 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.libraries.ads.mobile.sdk.banner.AdView
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentAppInfoBinding
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonInfoRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.ApplicationInfoScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Application Info Fragment.
  */
-class ApplicationInfoFragment : BaseFragment(R.layout.fragment_app_info) {
+class ApplicationInfoFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return ApplicationInfoFragment()
         }
     }
-    private lateinit var binding: FragmentAppInfoBinding
 
-    private val listener = object:CommonInfoRecyclerViewAdapter.OnItemClickListener {
-        override fun onItemClick(position: Int) {
-            val fragment = ApplicationListFragment.newInstance(position)
-            activity?.supportFragmentManager?.beginTransaction()
-                    ?.replace(R.id.container, fragment)
-                    ?.addToBackStack(null)
-                    ?.commit()
-            postLogEvent("action type: $position")
-        }
-    }
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentAppInfoBinding.inflate(layoutInflater)
 
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-        val adapter = CommonInfoRecyclerViewAdapter(getApplicationInfo())
-        binding.recyclerView.adapter = adapter
-        adapter.setOnItemClickListener(listener)
-
-        val itemDecoration = DividerItemDecoration(activity, DividerItemDecoration.VERTICAL)
-        binding.recyclerView.addItemDecoration(itemDecoration)
-
-        // ad
-        loadBannerAd(binding.adView, requireActivity(), getString(R.string.app_info_bottom_unit_id))
-
-        return binding.root
+        val items = getApplicationInfo()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    ApplicationInfoScreen(
+                        items = items,
+                        onItemClick = { position ->
+                            val fragment = ApplicationListFragment.newInstance(position)
+                            activity?.supportFragmentManager?.beginTransaction()
+                                ?.replace(R.id.container, fragment)
+                                ?.addToBackStack(null)
+                                ?.commit()
+                            postLogEvent("action type: $position")
+                        },
+                        adContent = { adModifier ->
+                            AndroidView(
+                                modifier = adModifier,
+                                factory = { context ->
+                                    AdView(context).also { bannerAdView ->
+                                        loadBannerAd(
+                                            bannerAdView,
+                                            requireActivity(),
+                                            getString(R.string.app_info_bottom_unit_id),
+                                        )
+                                    }
+                                },
+                                onRelease = { bannerAdView ->
+                                    bannerAdView.destroy()
+                                    if (adView === bannerAdView) {
+                                        adView = null
+                                    }
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {

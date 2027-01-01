@@ -7,49 +7,26 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.libraries.ads.mobile.sdk.banner.AdView
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentOtherInfoBinding
 import jp.co.yuji.mydebugapplication.presentation.view.activity.AboutActivity
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonInfoRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.OtherInfoScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 
 /**
  * Other Info Fragment.
  */
-class OtherInfoFragment : BaseFragment(R.layout.fragment_other_info) {
+class OtherInfoFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return OtherInfoFragment()
-        }
-    }
-    private lateinit var binding: FragmentOtherInfoBinding
-
-    private val listener = object: CommonInfoRecyclerViewAdapter.OnItemClickListener {
-        override fun onItemClick(position: Int) {
-            val type = Type.find(position)
-            val fragment = when (type) {
-                Type.SYSTEM_PROPERTIES -> SystemPropertiesFragment.newInstance()
-                Type.LOG -> LogDetailFragment.newInstance()
-                Type.WI_FI -> WiFiInfoListFragment.newInstance()
-                Type.EXEC_SHELL -> ExecShellFragment.newInstance()
-                Type.PINNING -> PinningFragment.newInstance()
-                Type.NETWORK_INFO -> NetworkInfoFragment.newInstance()
-                Type.ACTIVITY_MANAGER -> ActivityManagerFragment.newInstance()
-                Type.ALARM_MANAGER -> AlarmManagerFragment.newInstance()
-                Type.PORT -> PortListFragment.newInstance()
-                Type.BROADCAST -> BroadcastInfoFragment.newInstance()
-                null -> SystemPropertiesFragment.newInstance()
-            }
-            activity?.supportFragmentManager?.beginTransaction()
-                    ?.replace(R.id.container, fragment)
-                    ?.addToBackStack(null)
-                    ?.commit()
-            postLogEvent("other type: ${type?.title}")
         }
     }
 
@@ -58,22 +35,65 @@ class OtherInfoFragment : BaseFragment(R.layout.fragment_other_info) {
         setHasOptionsMenu(true)
     }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentOtherInfoBinding.inflate(layoutInflater)
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-        val adapter = CommonInfoRecyclerViewAdapter(getOtherInfo())
-        binding.recyclerView.adapter = adapter
-        adapter.setOnItemClickListener(listener)
 
-        val itemDecoration = DividerItemDecoration(activity, DividerItemDecoration.VERTICAL)
-        binding.recyclerView.addItemDecoration(itemDecoration)
-
-        // ad
-        loadBannerAd(binding.adView, requireActivity(), getString(R.string.other_info_bottom_unit_id))
-
-        return binding.root
+        val items = getOtherInfo()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    OtherInfoScreen(
+                        items = items,
+                        onItemClick = { position ->
+                            val type = Type.find(position)
+                            val fragment = when (type) {
+                                Type.SYSTEM_PROPERTIES -> SystemPropertiesFragment.newInstance()
+                                Type.LOG -> LogDetailFragment.newInstance()
+                                Type.WI_FI -> WiFiInfoListFragment.newInstance()
+                                Type.EXEC_SHELL -> ExecShellFragment.newInstance()
+                                Type.PINNING -> PinningFragment.newInstance()
+                                Type.NETWORK_INFO -> NetworkInfoFragment.newInstance()
+                                Type.ACTIVITY_MANAGER -> ActivityManagerFragment.newInstance()
+                                Type.ALARM_MANAGER -> AlarmManagerFragment.newInstance()
+                                Type.PORT -> PortListFragment.newInstance()
+                                Type.BROADCAST -> BroadcastInfoFragment.newInstance()
+                                null -> SystemPropertiesFragment.newInstance()
+                            }
+                            activity?.supportFragmentManager?.beginTransaction()
+                                ?.replace(R.id.container, fragment)
+                                ?.addToBackStack(null)
+                                ?.commit()
+                            postLogEvent("other type: ${type?.title}")
+                        },
+                        adContent = { adModifier ->
+                            AndroidView(
+                                modifier = adModifier,
+                                factory = { context ->
+                                    AdView(context).also { bannerAdView ->
+                                        loadBannerAd(
+                                            bannerAdView,
+                                            requireActivity(),
+                                            getString(R.string.other_info_bottom_unit_id),
+                                        )
+                                    }
+                                },
+                                onRelease = { bannerAdView ->
+                                    bannerAdView.destroy()
+                                    if (adView === bannerAdView) {
+                                        adView = null
+                                    }
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
@@ -108,7 +128,7 @@ class OtherInfoFragment : BaseFragment(R.layout.fragment_other_info) {
     private fun getOtherInfo() : List<String> {
         val list = ArrayList<String>()
 
-        for (type in Type.values()) {
+        for (type in Type.entries) {
             list.add(type.position, type.title)
         }
 

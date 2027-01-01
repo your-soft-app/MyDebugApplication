@@ -4,12 +4,15 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentAboutBinding
+import jp.co.yuji.mydebugapplication.presentation.view.compose.AboutWebViewScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
-class AboutFragment : BaseFragment(R.layout.fragment_about) {
+class AboutFragment : BaseFragment(0) {
 
     companion object {
 
@@ -24,15 +27,21 @@ class AboutFragment : BaseFragment(R.layout.fragment_about) {
         }
     }
 
-    private lateinit var binding: FragmentAboutBinding
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentAboutBinding.inflate(layoutInflater)
-        arguments?.getString(ARG_KEY).let {
-            binding.webView.loadUrl(it!!)
+        val url = arguments?.getString(ARG_KEY)
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    AboutWebViewScreen(url = url)
+                }
+            }
         }
-        return binding.root
     }
 
     override fun getTitle(): Int {

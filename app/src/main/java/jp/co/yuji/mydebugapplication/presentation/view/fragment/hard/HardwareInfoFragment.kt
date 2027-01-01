@@ -4,65 +4,85 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.libraries.ads.mobile.sdk.banner.AdView
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentHardInfoBinding
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonInfoRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.HardwareInfoScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Hardware Info Fragment.
  */
-class HardwareInfoFragment : BaseFragment(R.layout.fragment_hard_info) {
+class HardwareInfoFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return HardwareInfoFragment()
         }
     }
-    private lateinit var binding: FragmentHardInfoBinding
 
-    private val listener = object: CommonInfoRecyclerViewAdapter.OnItemClickListener {
-        override fun onItemClick(position: Int) {
-            val type = Type.find(position)
-            val fragment = when (type) {
-                Type.SENSOR -> SensorInfoFragment.newInstance()
-                Type.DISPLAY -> DisplayInfoFragment.newInstance()
-                Type.CAMERA -> CameraInfoFragment.newInstance()
-                Type.CPU -> CpuInfoFragment.newInstance()
-                Type.MEMORY -> MemoryInfoFragment.newInstance()
-                Type.BATTERY -> BatteryInfoFragment.newInstance()
-                Type.STORAGE -> StorageInfoFragment.newInstance()
-                Type.SOUND -> SoundInfoFragment.newInstance()
-                Type.TELEPHONE -> TelephoneInfoFragment.newInstance()
-                null -> SensorInfoFragment.newInstance()
-            }
-            activity?.supportFragmentManager?.beginTransaction()
-                    ?.replace(R.id.container, fragment)
-                    ?.addToBackStack(null)
-                    ?.commit()
-            postLogEvent("hardware type: ${type?.title}")
-        }
-    }
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentHardInfoBinding.inflate(layoutInflater)
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-        val adapter = CommonInfoRecyclerViewAdapter(getHardwareInfo())
-        binding.recyclerView.adapter = adapter
-        adapter.setOnItemClickListener(listener)
 
-        val itemDecoration = DividerItemDecoration(activity, DividerItemDecoration.VERTICAL)
-        binding.recyclerView.addItemDecoration(itemDecoration)
-
-        // ad
-        loadBannerAd(binding.adView, requireActivity(), getString(R.string.hardware_info_bottom_unit_id))
-
-        return binding.root
+        val items = getHardwareInfo()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    HardwareInfoScreen(
+                        items = items,
+                        onItemClick = { position ->
+                            val type = Type.find(position)
+                            val fragment = when (type) {
+                                Type.SENSOR -> SensorInfoFragment.newInstance()
+                                Type.DISPLAY -> DisplayInfoFragment.newInstance()
+                                Type.CAMERA -> CameraInfoFragment.newInstance()
+                                Type.CPU -> CpuInfoFragment.newInstance()
+                                Type.MEMORY -> MemoryInfoFragment.newInstance()
+                                Type.BATTERY -> BatteryInfoFragment.newInstance()
+                                Type.STORAGE -> StorageInfoFragment.newInstance()
+                                Type.SOUND -> SoundInfoFragment.newInstance()
+                                Type.TELEPHONE -> TelephoneInfoFragment.newInstance()
+                                null -> SensorInfoFragment.newInstance()
+                            }
+                            activity?.supportFragmentManager?.beginTransaction()
+                                ?.replace(R.id.container, fragment)
+                                ?.addToBackStack(null)
+                                ?.commit()
+                            postLogEvent("hardware type: ${type?.title}")
+                        },
+                        adContent = { adModifier ->
+                            AndroidView(
+                                modifier = adModifier,
+                                factory = { context ->
+                                    AdView(context).also { bannerAdView ->
+                                        loadBannerAd(
+                                            bannerAdView,
+                                            requireActivity(),
+                                            getString(R.string.hardware_info_bottom_unit_id),
+                                        )
+                                    }
+                                },
+                                onRelease = { bannerAdView ->
+                                    bannerAdView.destroy()
+                                    if (adView === bannerAdView) {
+                                        adView = null
+                                    }
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {

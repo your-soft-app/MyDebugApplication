@@ -4,17 +4,20 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonLogBinding
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonLogScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
 /**
  * Memory Info Fragment
  */
-class MemoryInfoFragment : BaseFragment(R.layout.fragment_common_log) {
+class MemoryInfoFragment : BaseFragment(0) {
 
     companion object {
         const val command = "cat proc/meminfo"
@@ -22,14 +25,22 @@ class MemoryInfoFragment : BaseFragment(R.layout.fragment_common_log) {
             return MemoryInfoFragment()
         }
     }
-    private lateinit var binding: FragmentCommonLogBinding
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonLogBinding.inflate(layoutInflater)
-        binding.logText.text = execute(MemoryInfoFragment.command)
-        return binding.root
+        val logText = execute(command)
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonLogScreen(text = logText)
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {

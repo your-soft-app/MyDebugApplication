@@ -4,19 +4,24 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonProgressBinding
 import jp.co.yuji.mydebugapplication.domain.model.CommonDto
 import jp.co.yuji.mydebugapplication.presentation.presenter.hard.CameraInfoPresenter
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonSelectableRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonKeyValueRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonProgressListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Camera Info Fragment.
  */
-class CameraInfoFragment : BaseFragment(R.layout.fragment_common_progress) {
+class CameraInfoFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
@@ -24,45 +29,54 @@ class CameraInfoFragment : BaseFragment(R.layout.fragment_common_progress) {
         }
     }
 
-    private lateinit var binding: FragmentCommonProgressBinding
-
     private val presenter = CameraInfoPresenter()
+    private var cameraItems by mutableStateOf<List<CommonDto>>(emptyList())
+    private var isLoading by mutableStateOf(true)
 
-    private var adapter: CommonSelectableRecyclerViewAdapter? = null
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonProgressBinding.inflate(layoutInflater)
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
 
-        val list = ArrayList<CommonDto>()
-        if (activity != null) {
-            adapter = CommonSelectableRecyclerViewAdapter(requireActivity(), list)
-            binding.recyclerView.adapter = adapter
+        isLoading = true
+        addCameraInfo()
+
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonProgressListScreen(
+                        items = cameraItems,
+                        isLoading = isLoading,
+                    ) { index, item ->
+                        CommonKeyValueRow(
+                            index = index,
+                            title = item.title,
+                            value = item.value,
+                            selectable = true,
+                        )
+                    }
+                }
+            }
         }
-        binding.progressBar?.visibility = View.VISIBLE
-
-        addCameraInfo(list)
-
-        return binding.root
     }
 
     override fun getTitle(): Int {
         return R.string.screen_name_camera_info
     }
 
-    private fun addCameraInfo(list : ArrayList<CommonDto>) {
+    private fun addCameraInfo() {
         if (activity != null) {
             presenter.getCameraInfo(requireActivity(), object: CameraInfoPresenter.OnGetCameraInfoListener {
                 override fun onGetCameraInfo(cameraList: List<CommonDto>) {
-                    list.addAll(cameraList)
-                    if (adapter != null) {
-                        adapter?.notifyDataSetChanged()
-                        binding.progressBar?.visibility = View.GONE
-                    }
+                    cameraItems = cameraList
+                    isLoading = false
                 }
             })
+        } else {
+            isLoading = false
         }
     }
 

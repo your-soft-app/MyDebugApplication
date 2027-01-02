@@ -7,25 +7,28 @@ import android.view.MenuInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.widget.TextView
 import androidx.appcompat.widget.SearchView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import jp.co.yuji.mydebugapplication.BuildConfig
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonProgressBinding
 import jp.co.yuji.mydebugapplication.domain.model.ApplicationListDto
 import jp.co.yuji.mydebugapplication.presentation.presenter.app.ApplicationListPresenter
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.ApplicationListRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.ApplicationListItemRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonProgressListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
+import java.util.Locale
 
 
 /**
  * Application List Fragment.
  */
-class ApplicationListFragment : BaseFragment(R.layout.fragment_common_progress) {
+class ApplicationListFragment : BaseFragment(0) {
 
     companion object {
         const val ARG_KEY = "arg_key"
@@ -39,47 +42,69 @@ class ApplicationListFragment : BaseFragment(R.layout.fragment_common_progress) 
         }
     }
 
-    private lateinit var binding: FragmentCommonProgressBinding
     private val presenter = ApplicationListPresenter()
-    private var adapter: ApplicationListRecyclerViewAdapter? = null
-
-    private val listener = object: ApplicationListRecyclerViewAdapter.OnItemClickListener {
-        override fun onItemClick(packageName: String) {
-            val fragment = ApplicationDetailFragment.newInstance(packageName)
-            activity?.supportFragmentManager?.beginTransaction()
-                    ?.replace(R.id.container, fragment)
-                    ?.addToBackStack(null)
-                    ?.commit()
-            postLogEvent("package name: $packageName")
-        }
-    }
+    private var allItems by mutableStateOf<List<ApplicationListDto>>(emptyList())
+    private var searchQuery by mutableStateOf("")
+    private var isLoading by mutableStateOf(true)
+    private var emptyText by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setHasOptionsMenu(true)
     }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                               savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonProgressBinding.inflate(layoutInflater)
-        binding.progressBar.visibility = View.VISIBLE
 
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
         val actionTypePosition = arguments?.getInt(ARG_KEY)
-        val list = ArrayList<ApplicationListDto>()
-        adapter = ApplicationListRecyclerViewAdapter(list)
-        binding.recyclerView.adapter = adapter
-        adapter?.setOnItemClickListener(listener)
-
-        val itemDecoration = DividerItemDecoration(activity, DividerItemDecoration.VERTICAL)
-        binding.recyclerView.addItemDecoration(itemDecoration)
-
         if (actionTypePosition != null) {
-            addApplicationList(actionTypePosition, binding.recyclerView, binding.emptyView)
+            isLoading = true
+            addApplicationList(actionTypePosition)
+        } else {
+            isLoading = false
         }
 
-        return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    val displayedItems = if (searchQuery.isEmpty()) {
+                        allItems
+                    } else {
+                        val lowerConstraint = searchQuery.lowercase(Locale.ROOT)
+                        allItems.filter { item ->
+                            item.getFirstFilterName().lowercase(Locale.ROOT).contains(lowerConstraint) ||
+                                item.getSecondFilterName().lowercase(Locale.ROOT).contains(lowerConstraint)
+                        }
+                    }
+
+                    CommonProgressListScreen(
+                        items = displayedItems,
+                        isLoading = isLoading,
+                        showDividers = true,
+                        emptyText = emptyText,
+                    ) { _, item ->
+                        ApplicationListItemRow(
+                            appName = item.appName,
+                            packageName = item.packageName,
+                            icon = item.icon,
+                            onClick = {
+                                val fragment = ApplicationDetailFragment.newInstance(item.packageName)
+                                activity?.supportFragmentManager?.beginTransaction()
+                                    ?.replace(R.id.container, fragment)
+                                    ?.addToBackStack(null)
+                                    ?.commit()
+                                postLogEvent("package name: ${item.packageName}")
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -99,23 +124,22 @@ class ApplicationListFragment : BaseFragment(R.layout.fragment_common_progress) 
         return R.string.screen_name_application_list
     }
 
-    private fun addApplicationList(actionTypePosition: Int, recyclerView: RecyclerView, emptyView: TextView) {
+    private fun addApplicationList(actionTypePosition: Int) {
         val actionType: ApplicationInfoFragment.ActionType? = ApplicationInfoFragment.ActionType.find(actionTypePosition)
         if (activity != null && actionType != null) {
             presenter.getApplicationList(requireActivity(), actionType, object: ApplicationListPresenter.OnGetApplicationListListener {
                 override fun onGetApplicationList(appList: List<ApplicationListDto>) {
-                    adapter?.updateList(appList)
-                    binding.progressBar.visibility = View.GONE
-                    if (appList.isNotEmpty()) {
-                        recyclerView.visibility = View.VISIBLE
-                        emptyView.visibility = View.GONE
+                    allItems = appList
+                    emptyText = if (appList.isEmpty()) {
+                        getString(R.string.application_info_no_data_text)
                     } else {
-                        recyclerView.visibility = View.GONE
-                        emptyView.visibility = View.VISIBLE
-                        emptyView.text = getString(R.string.application_info_no_data_text)
+                        null
                     }
+                    isLoading = false
                 }
             })
+        } else {
+            isLoading = false
         }
     }
 
@@ -124,14 +148,13 @@ class ApplicationListFragment : BaseFragment(R.layout.fragment_common_progress) 
             if (BuildConfig.DEBUG) {
                 println("onQueryTextSubmit searchWord : $searchWord")
             }
-//            adapter?.filter(searchWord)
             return false
         }
         override fun onQueryTextChange(searchWord: String): Boolean {
             if (BuildConfig.DEBUG) {
                 println("onQueryTextChange searchWord : $searchWord")
             }
-            adapter?.filter(searchWord)
+            searchQuery = searchWord
             return false
         }
     }

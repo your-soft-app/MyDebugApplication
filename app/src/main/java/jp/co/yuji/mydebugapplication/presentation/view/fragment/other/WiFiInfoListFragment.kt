@@ -7,20 +7,24 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonProgressBinding
 import jp.co.yuji.mydebugapplication.presentation.presenter.other.WiFiInfoListPresenter
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.WiFiInfoListRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonProgressListScreen
+import jp.co.yuji.mydebugapplication.presentation.view.compose.WiFiInfoListItemRow
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * WiFi Info List Fragment.
  */
-class WiFiInfoListFragment : BaseFragment(R.layout.fragment_common_progress) {
+class WiFiInfoListFragment : BaseFragment(0) {
 
     companion object {
         const val PERMISSIONS_REQUEST_CODE_ACCESS_COARSE_LOCATION = 0
@@ -28,42 +32,27 @@ class WiFiInfoListFragment : BaseFragment(R.layout.fragment_common_progress) {
             return WiFiInfoListFragment()
         }
     }
-    private lateinit var binding: FragmentCommonProgressBinding
+
     private val presenter = WiFiInfoListPresenter()
-    private var adapter: WiFiInfoListRecyclerViewAdapter? = null
+    private var wifiItems by mutableStateOf<List<ScanResult>>(emptyList())
+    private var isLoading by mutableStateOf(true)
+    private var emptyText by mutableStateOf<String?>(null)
 
-    private val listener = object: WiFiInfoListRecyclerViewAdapter.OnItemClickListener {
-        override fun onItemClick(scanResult: ScanResult) {
-            val fragment = WiFiInfoDetailFragment.newInstance(scanResult)
-            activity?.supportFragmentManager?.beginTransaction()
-                    ?.replace(R.id.container, fragment)
-                    ?.addToBackStack(null)
-                    ?.commit()
-        }
-    }
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonProgressBinding.inflate(layoutInflater)
-        binding.progressBar.visibility = View.VISIBLE
 
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-        val list = ArrayList<ScanResult>()
-        adapter = WiFiInfoListRecyclerViewAdapter(list)
-        binding.recyclerView.adapter = adapter
-        adapter?.setOnItemClickListener(listener)
-
-        val itemDecoration = DividerItemDecoration(activity, DividerItemDecoration.VERTICAL)
-        binding.recyclerView.addItemDecoration(itemDecoration)
-
+        isLoading = true
         if (ContextCompat.checkSelfPermission(requireActivity(),
                 Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
             && ContextCompat.checkSelfPermission(requireActivity(),
                 Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
             && ContextCompat.checkSelfPermission(requireActivity(),
                 Manifest.permission.CHANGE_WIFI_STATE) != PackageManager.PERMISSION_GRANTED) {
-            addWiFiList(list)
+            addWiFiList()
         } else {
             val permissions: Array<String> = arrayOf(
                 Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -73,7 +62,35 @@ class WiFiInfoListFragment : BaseFragment(R.layout.fragment_common_progress) {
                 permissions,
                 PERMISSIONS_REQUEST_CODE_ACCESS_COARSE_LOCATION)
         }
-        return binding.root
+
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonProgressListScreen(
+                        items = wifiItems,
+                        isLoading = isLoading,
+                        showDividers = true,
+                        emptyText = emptyText,
+                    ) { _, scanResult ->
+                        WiFiInfoListItemRow(
+                            ssid = scanResult.SSID.orEmpty(),
+                            bssid = scanResult.BSSID.orEmpty(),
+                            capabilities = scanResult.capabilities.orEmpty(),
+                            frequency = scanResult.frequency,
+                            level = scanResult.level,
+                            onClick = {
+                                val fragment = WiFiInfoDetailFragment.newInstance(scanResult)
+                                activity?.supportFragmentManager?.beginTransaction()
+                                    ?.replace(R.id.container, fragment)
+                                    ?.addToBackStack(null)
+                                    ?.commit()
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {
@@ -85,25 +102,24 @@ class WiFiInfoListFragment : BaseFragment(R.layout.fragment_common_progress) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
 
         if (requestCode == PERMISSIONS_REQUEST_CODE_ACCESS_COARSE_LOCATION
+                && grantResults.isNotEmpty()
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            addWiFiList(adapter?.getItems())
+            addWiFiList()
         } else {
-            binding.progressBar?.visibility = View.GONE
+            isLoading = false
         }
     }
 
-    private fun addWiFiList(list : ArrayList<ScanResult>?) {
+    private fun addWiFiList() {
         presenter.getWiFiInfoList(requireActivity(), object: WiFiInfoListPresenter.OnGetWiFiInfoListListener {
             override fun onGetWiFiInfoList(wifiInfoList: List<ScanResult>) {
                 if (wifiInfoList.isEmpty()) {
-                    binding.emptyView?.setText(R.string.wifi_info_no_results_text)
-                    binding.emptyView?.visibility = View.VISIBLE
+                    emptyText = getString(R.string.wifi_info_no_results_text)
                 } else {
-                    list?.addAll(wifiInfoList)
-                    adapter?.notifyDataSetChanged()
-                    binding.emptyView?.visibility = View.GONE
+                    wifiItems = wifiInfoList
+                    emptyText = null
                 }
-                binding.progressBar?.visibility = View.GONE
+                isLoading = false
             }
         })
     }

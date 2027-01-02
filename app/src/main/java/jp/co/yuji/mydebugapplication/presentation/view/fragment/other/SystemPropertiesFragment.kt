@@ -4,39 +4,59 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonLogProgressBinding
 import jp.co.yuji.mydebugapplication.presentation.presenter.other.SystemPropertiesPresenter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonLogProgressScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * System Properties Fragment.
  */
-class SystemPropertiesFragment : BaseFragment(R.layout.fragment_common_log_progress) {
+class SystemPropertiesFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return SystemPropertiesFragment()
         }
     }
-    private lateinit var binding: FragmentCommonLogProgressBinding
+
     private val presenter = SystemPropertiesPresenter()
+    private var logText by mutableStateOf("")
+    private var isLoading by mutableStateOf(true)
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonLogProgressBinding.inflate(layoutInflater)
-        binding.progressBar.visibility = View.VISIBLE
 
+        isLoading = true
         presenter.getSystemProperties(object : SystemPropertiesPresenter.OnGetSystemPropertiesListener {
             override fun onGetSystemProperties(result: String) {
-                binding.logText.text = getSystemPropertiesText(result)
-                binding.progressBar.visibility = View.GONE
+                logText = getSystemPropertiesText(result)
+                isLoading = false
             }
         })
 
-        return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonLogProgressScreen(
+                        text = logText,
+                        isLoading = isLoading,
+                    )
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {

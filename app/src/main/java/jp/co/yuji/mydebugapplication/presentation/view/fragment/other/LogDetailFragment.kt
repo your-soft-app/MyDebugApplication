@@ -4,39 +4,59 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonLogProgressBinding
 import jp.co.yuji.mydebugapplication.presentation.presenter.other.LogDetailPresenter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonLogProgressScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Log Detail Fragment.
  */
-class LogDetailFragment : BaseFragment(R.layout.fragment_common_log_progress) {
+class LogDetailFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return LogDetailFragment()
         }
     }
-    private lateinit var binding: FragmentCommonLogProgressBinding
+
     private val presenter = LogDetailPresenter()
+    private var logText by mutableStateOf("")
+    private var isLoading by mutableStateOf(true)
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonLogProgressBinding.inflate(layoutInflater)
-        binding.progressBar.visibility = View.VISIBLE
 
+        isLoading = true
         presenter.getLog(object : LogDetailPresenter.OnGetLogListener {
             override fun onGetLog(log: String) {
-                binding.logText.text = log
-                binding.progressBar?.visibility = View.GONE
+                logText = log
+                isLoading = false
             }
         })
 
-        return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonLogProgressScreen(
+                        text = logText,
+                        isLoading = isLoading,
+                    )
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {

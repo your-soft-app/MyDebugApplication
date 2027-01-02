@@ -4,13 +4,19 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonLogProgressBinding
 import jp.co.yuji.mydebugapplication.presentation.presenter.other.PortDetailPresenter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonLogProgressScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
-class PortDetailFragment: BaseFragment(R.layout.fragment_common_log_progress) {
+class PortDetailFragment : BaseFragment(0) {
 
     companion object {
         const val ARG_KEY = "arg_key"
@@ -22,26 +28,42 @@ class PortDetailFragment: BaseFragment(R.layout.fragment_common_log_progress) {
             return fragment
         }
     }
-    private lateinit var binding: FragmentCommonLogProgressBinding
 
     private val presenter = PortDetailPresenter()
+    private var logText by mutableStateOf("")
+    private var isLoading by mutableStateOf(false)
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonLogProgressBinding.inflate(layoutInflater)
         val command = arguments?.getString(ARG_KEY)
         if (command != null) {
-            binding.progressBar.visibility = View.VISIBLE
+            isLoading = true
 
             presenter.getPort(command, object : PortDetailPresenter.OnGetPortListener {
                 override fun onGetPort(result: String) {
-                    binding.logText.text = getPortText(result)
-                    binding.progressBar.visibility = View.GONE
+                    logText = getPortText(result)
+                    isLoading = false
                 }
             })
+        } else {
+            isLoading = false
         }
-        return binding.root
+
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonLogProgressScreen(
+                        text = logText,
+                        isLoading = isLoading,
+                    )
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {

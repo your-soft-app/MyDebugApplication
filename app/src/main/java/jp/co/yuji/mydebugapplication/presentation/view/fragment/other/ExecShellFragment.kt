@@ -1,60 +1,81 @@
 package jp.co.yuji.mydebugapplication.presentation.view.fragment.other
 
-import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.InputMethodManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentAdbShellBinding
 import jp.co.yuji.mydebugapplication.presentation.presenter.other.ExecShellPresenter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.ExecShellScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Exec Shell Fragment.
  */
-class ExecShellFragment : BaseFragment(R.layout.fragment_adb_shell) {
+class ExecShellFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return ExecShellFragment()
         }
     }
-    private lateinit var binding: FragmentAdbShellBinding
+
     private val presenter = ExecShellPresenter()
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentAdbShellBinding.inflate(layoutInflater)
 
         val supportMessage =
             "pm list features\n" +
             "pm list libraries\n" +
             "ls /system/usr\n" +
             "etc"
-        binding.adbShellResultText.text = supportMessage
 
-        binding.adbShellExecuteButton.setOnClickListener {
-            binding.adbShellResultText.text = getExecuteText(binding.adbShellEditText.text.toString())
-            binding.root.hideKeyboard()
-            binding.adbShellResultText.requestFocus()
-            binding.progressBar.visibility = View.VISIBLE
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    var command by rememberSaveable { mutableStateOf("") }
+                    var resultText by rememberSaveable { mutableStateOf(supportMessage) }
+                    var isLoading by remember { mutableStateOf(false) }
 
-            val command = binding.adbShellEditText.text.toString()
-            presenter.execShell(command, object : ExecShellPresenter.OnExecShellListener {
-                override fun onExecShell(result: String) {
-                    binding.adbShellResultText.text = getExecuteText(result)
-                    binding.root.hideKeyboard()
-                    binding.adbShellResultText.requestFocus()
-                    binding.progressBar?.visibility = View.GONE
+                    ExecShellScreen(
+                        command = command,
+                        onCommandChange = { command = it },
+                        resultText = resultText,
+                        isLoading = isLoading,
+                        onExecuteClick = {
+                            val currentCommand = command
+                            resultText = getExecuteText(currentCommand)
+                            isLoading = true
+
+                            presenter.execShell(
+                                currentCommand,
+                                object : ExecShellPresenter.OnExecShellListener {
+                                    override fun onExecShell(result: String) {
+                                        resultText = getExecuteText(result)
+                                        isLoading = false
+                                    }
+                                },
+                            )
+                        },
+                    )
                 }
-            })
+            }
         }
-
-        return binding.root
     }
 
     override fun getTitle(): Int {
@@ -72,11 +93,6 @@ class ExecShellFragment : BaseFragment(R.layout.fragment_adb_shell) {
         resultText.append("\n")
         resultText.append("\n")
         return resultText.toString()
-    }
-
-    private fun View.hideKeyboard() {
-        val inputMethodManager = activity?.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        inputMethodManager.hideSoftInputFromWindow(windowToken, 0)
     }
 
 }

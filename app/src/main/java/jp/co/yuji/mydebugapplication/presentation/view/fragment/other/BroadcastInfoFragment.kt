@@ -6,26 +6,30 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonBinding
 import jp.co.yuji.mydebugapplication.domain.model.CommonDto
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonDetailRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonDetailRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
 import jp.co.yuji.mydebugapplication.presentation.view.receiver.MyBroadcastReceiver
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
-class BroadcastInfoFragment : BaseFragment(R.layout.fragment_common) {
+class BroadcastInfoFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return BroadcastInfoFragment()
         }
     }
-    private lateinit var binding: FragmentCommonBinding
 
-    private lateinit var adapter: CommonDetailRecyclerViewAdapter
+    private var broadcastItems by mutableStateOf<List<CommonDto>>(emptyList())
 
     private val receiver = MyBroadcastReceiver(object: MyBroadcastReceiver.OnReceiveListener {
         override fun onReceive(intent: Intent) {
@@ -37,19 +41,26 @@ class BroadcastInfoFragment : BaseFragment(R.layout.fragment_common) {
         }
     })
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonBinding.inflate(layoutInflater)
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-
-        if (activity != null) {
-            val list = ArrayList<CommonDto>()
-            adapter = CommonDetailRecyclerViewAdapter(requireActivity(), list)
-            binding.recyclerView.adapter = adapter
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonListScreen(items = broadcastItems) { index, item ->
+                        CommonDetailRow(
+                            index = index,
+                            title = item.title,
+                            value = item.value,
+                        )
+                    }
+                }
+            }
         }
-
-        return binding.root
     }
 
     override fun onResume() {
@@ -125,9 +136,6 @@ class BroadcastInfoFragment : BaseFragment(R.layout.fragment_common) {
     }
 
     private fun updateView(action : String, uri: String) {
-        val list = adapter.items
-        list.add(CommonDto(action, uri))
-
-        adapter.notifyDataSetChanged()
+        broadcastItems = broadcastItems + CommonDto(action, uri)
     }
 }

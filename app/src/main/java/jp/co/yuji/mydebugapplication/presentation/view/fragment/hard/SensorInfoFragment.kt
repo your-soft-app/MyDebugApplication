@@ -7,55 +7,65 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonBinding
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.SensorInfoRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonKeyValueRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Sensor Info Fragment.
  */
-class SensorInfoFragment : BaseFragment(R.layout.fragment_common) {
+class SensorInfoFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return SensorInfoFragment()
         }
     }
-    private lateinit var binding: FragmentCommonBinding
-
-    private val listener = object: SensorInfoRecyclerViewAdapter.OnItemClickListener {
-        override fun onItemClick(sensor: Sensor) {
-            val fragment = SensorDetailFragment.newInstance(sensor.type)
-            activity?.supportFragmentManager?.beginTransaction()
-                    ?.replace(R.id.container, fragment)
-                    ?.addToBackStack(null)
-                    ?.commit()
-        }
-    }
 
     private var sensorManager: SensorManager? = null
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonBinding.inflate(layoutInflater)
         sensorManager = activity?.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val items = if (activity != null) getSensorInfo() else emptyList()
 
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-
-        if (activity != null) {
-            val adapter = SensorInfoRecyclerViewAdapter(requireActivity(), getSensorInfo())
-            binding.recyclerView.adapter = adapter
-            adapter.setOnItemClickListener(listener)
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonListScreen(
+                        items = items,
+                        showDividers = true,
+                    ) { index, sensor ->
+                        CommonKeyValueRow(
+                            index = index,
+                            title = sensor.name,
+                            value = sensor.type.toString(),
+                            titleWeight = 0.85f,
+                            centerValue = true,
+                            verticalTextPadding = 8.dp,
+                            onClick = {
+                                val fragment = SensorDetailFragment.newInstance(sensor.type)
+                                activity?.supportFragmentManager?.beginTransaction()
+                                    ?.replace(R.id.container, fragment)
+                                    ?.addToBackStack(null)
+                                    ?.commit()
+                            },
+                        )
+                    }
+                }
+            }
         }
-
-        val itemDecoration = DividerItemDecoration(activity, DividerItemDecoration.VERTICAL)
-        binding.recyclerView.addItemDecoration(itemDecoration)
-        return binding.root
     }
 
     override fun getTitle(): Int {

@@ -4,52 +4,58 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonBinding
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonInfoRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonInfoListItem
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
-class PortListFragment: BaseFragment(R.layout.fragment_common) {
+class PortListFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return PortListFragment()
         }
     }
-    private lateinit var binding: FragmentCommonBinding
 
-    private val listener = object:CommonInfoRecyclerViewAdapter.OnItemClickListener {
-        override fun onItemClick(position: Int) {
-            val command = ActionType.find(position)?.command
-            if (command == null) {
-                postLogEvent("command is null")
-                return
-            }
-            val fragment = PortDetailFragment.newInstance(command)
-            activity?.supportFragmentManager?.beginTransaction()
-                    ?.replace(R.id.container, fragment)
-                    ?.addToBackStack(null)
-                    ?.commit()
-        }
-    }
-
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonBinding.inflate(layoutInflater)
+        val items = getPortList()
 
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-        val adapter = CommonInfoRecyclerViewAdapter(getPortList())
-        binding.recyclerView.adapter = adapter
-        adapter.setOnItemClickListener(listener)
-
-        val itemDecoration = DividerItemDecoration(activity, DividerItemDecoration.VERTICAL)
-        binding.recyclerView.addItemDecoration(itemDecoration)
-
-        return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonListScreen(
+                        items = items,
+                        showDividers = true,
+                    ) { index, title ->
+                        CommonInfoListItem(
+                            title = title,
+                            onClick = {
+                                val command = ActionType.find(index)?.command
+                                if (command == null) {
+                                    postLogEvent("command is null")
+                                    return@CommonInfoListItem
+                                }
+                                val fragment = PortDetailFragment.newInstance(command)
+                                activity?.supportFragmentManager?.beginTransaction()
+                                    ?.replace(R.id.container, fragment)
+                                    ?.addToBackStack(null)
+                                    ?.commit()
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {

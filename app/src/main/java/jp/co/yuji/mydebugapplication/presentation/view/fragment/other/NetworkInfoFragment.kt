@@ -7,28 +7,32 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonBinding
 import jp.co.yuji.mydebugapplication.domain.model.CommonDto
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonKeyValueRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
 import jp.co.yuji.mydebugapplication.presentation.view.receiver.ConnectivityReceiver
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Network Info Fragment
  */
-class NetworkInfoFragment : BaseFragment(R.layout.fragment_common) {
+class NetworkInfoFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance(): Fragment {
             return NetworkInfoFragment()
         }
     }
-    private lateinit var binding: FragmentCommonBinding
 
-    private lateinit var adapter : CommonRecyclerViewAdapter
+    private var networkItems by mutableStateOf<List<CommonDto>>(emptyList())
 
     private val receiver = ConnectivityReceiver(object : ConnectivityReceiver.OnConnectivityListener {
         override fun onConnectivityReceive(networkInfo: NetworkInfo?) {
@@ -36,17 +40,27 @@ class NetworkInfoFragment : BaseFragment(R.layout.fragment_common) {
         }
     })
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonBinding.inflate(layoutInflater)
-
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-
-        adapter = CommonRecyclerViewAdapter(requireActivity(), ArrayList())
-        binding.recyclerView.adapter = adapter
-
-        return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonListScreen(items = networkItems) { index, item ->
+                        CommonKeyValueRow(
+                            index = index,
+                            title = item.title,
+                            value = item.value,
+                            selectable = true,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -64,8 +78,7 @@ class NetworkInfoFragment : BaseFragment(R.layout.fragment_common) {
     }
 
     private fun updateView(networkInfo: NetworkInfo?) {
-        val list = adapter.items
-        list.clear()
+        val list = ArrayList<CommonDto>()
 
         if (networkInfo != null) {
             list.add(CommonDto("state", networkInfo.state?.toString().orEmpty()))
@@ -80,6 +93,6 @@ class NetworkInfoFragment : BaseFragment(R.layout.fragment_common) {
             list.add(CommonDto("networkInfo", "none"))
         }
 
-        adapter.notifyDataSetChanged()
+        networkItems = list
     }
 }

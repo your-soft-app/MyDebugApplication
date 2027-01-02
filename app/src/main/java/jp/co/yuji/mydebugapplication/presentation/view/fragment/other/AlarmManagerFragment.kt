@@ -7,49 +7,55 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonBinding
 import jp.co.yuji.mydebugapplication.domain.model.CommonDto
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonKeyValueRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class AlarmManagerFragment : BaseFragment(R.layout.fragment_common) {
+class AlarmManagerFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return AlarmManagerFragment()
         }
     }
-    private lateinit var binding: FragmentCommonBinding
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonBinding.inflate(layoutInflater)
+        val items = if (activity != null) getAlarmManagerInfo(requireActivity()) else emptyList()
+        val emptyText = getString(R.string.alarm_manager_no_data_text)
 
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-
-        if (activity != null) {
-            val adapter = CommonRecyclerViewAdapter(requireActivity(), getAlarmManagerInfo(requireActivity()))
-            binding.recyclerView.adapter = adapter
-
-            if (adapter.items.isEmpty()) {
-                binding.recyclerView.visibility = View.GONE
-                binding.emptyView.text = getString(R.string.alarm_manager_no_data_text)
-                binding.emptyView.visibility = View.VISIBLE
-            } else {
-                binding.recyclerView.visibility = View.VISIBLE
-                binding.emptyView.visibility = View.GONE
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonListScreen(
+                        items = items,
+                        emptyText = emptyText,
+                    ) { index, item ->
+                        CommonKeyValueRow(
+                            index = index,
+                            title = item.title,
+                            value = item.value,
+                            selectable = true,
+                        )
+                    }
+                }
             }
         }
-
-        return binding.root
     }
 
     override fun getTitle(): Int {

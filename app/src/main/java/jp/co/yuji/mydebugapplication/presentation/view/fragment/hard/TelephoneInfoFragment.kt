@@ -9,17 +9,22 @@ import android.telephony.TelephonyManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonBinding
 import jp.co.yuji.mydebugapplication.domain.model.CommonDto
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonSelectableRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonKeyValueRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 
-class TelephoneInfoFragment : BaseFragment(R.layout.fragment_common) {
+class TelephoneInfoFragment : BaseFragment(0) {
 
     companion object {
         const val PERMISSIONS_REQUEST_CODE_READ_PHONE_STATE = 0
@@ -27,25 +32,35 @@ class TelephoneInfoFragment : BaseFragment(R.layout.fragment_common) {
             return TelephoneInfoFragment()
         }
     }
-    private lateinit var binding: FragmentCommonBinding
 
-    private lateinit var adapter: CommonSelectableRecyclerViewAdapter
+    private var telephoneItems by mutableStateOf<List<CommonDto>>(emptyList())
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonBinding.inflate(layoutInflater)
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
         val list = ArrayList<CommonDto>()
-
-        if (activity != null) {
-            adapter = CommonSelectableRecyclerViewAdapter(requireActivity(), list)
-            binding.recyclerView.adapter = adapter
-        }
-
         addTelephoneInfo(list)
         addRequiredPermissionTelephoneInfo(list)
-        return binding.root
+        telephoneItems = list
+
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonListScreen(items = telephoneItems) { index, item ->
+                        CommonKeyValueRow(
+                            index = index,
+                            title = item.title,
+                            value = item.value,
+                            selectable = true,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {
@@ -57,23 +72,24 @@ class TelephoneInfoFragment : BaseFragment(R.layout.fragment_common) {
 
         if (requestCode == PERMISSIONS_REQUEST_CODE_READ_PHONE_STATE
                 && grantResults.isNotEmpty()) {
+            val updated = ArrayList(telephoneItems)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (grantResults[0] == PackageManager.PERMISSION_GRANTED
                         && grantResults.size > 3
                         && grantResults[1] == PackageManager.PERMISSION_GRANTED
                         && grantResults[2] == PackageManager.PERMISSION_GRANTED
                         && grantResults[3] == PackageManager.PERMISSION_GRANTED) {
-                    addRequiredPermissionTelephoneInfo(adapter.getItems())
+                    addRequiredPermissionTelephoneInfo(updated)
                 }
             } else {
                 if (grantResults[0] == PackageManager.PERMISSION_GRANTED
                         && grantResults.size > 1
                         && grantResults[1] == PackageManager.PERMISSION_GRANTED) {
-                    addRequiredPermissionTelephoneInfo(adapter.getItems())
+                    addRequiredPermissionTelephoneInfo(updated)
                 }
             }
 
-            adapter.notifyDataSetChanged()
+            telephoneItems = updated
         }
 
     }

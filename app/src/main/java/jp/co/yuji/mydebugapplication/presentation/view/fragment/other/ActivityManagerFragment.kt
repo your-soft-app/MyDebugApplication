@@ -7,36 +7,45 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonBinding
 import jp.co.yuji.mydebugapplication.domain.model.CommonDto
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonDetailRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonDetailRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
-class ActivityManagerFragment : BaseFragment(R.layout.fragment_common) {
+class ActivityManagerFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return ActivityManagerFragment()
         }
     }
-    private lateinit var binding: FragmentCommonBinding
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonBinding.inflate(layoutInflater)
-
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-
-        if (activity != null) {
-            val adapter = CommonDetailRecyclerViewAdapter(requireActivity(), getActivityManagerInfo())
-            binding.recyclerView.adapter = adapter
+        val items = if (activity != null) getActivityManagerInfo() else emptyList()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonListScreen(items = items) { index, item ->
+                        CommonDetailRow(
+                            index = index,
+                            title = item.title,
+                            value = item.value,
+                        )
+                    }
+                }
+            }
         }
-
-        return binding.root
     }
 
     override fun getTitle(): Int {

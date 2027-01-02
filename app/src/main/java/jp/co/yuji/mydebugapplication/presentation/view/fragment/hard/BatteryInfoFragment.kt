@@ -9,29 +9,33 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.LinearLayoutManager
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentCommonBinding
 import jp.co.yuji.mydebugapplication.domain.model.CommonDto
 import jp.co.yuji.mydebugapplication.domain.model.MyBatteryInfo
-import jp.co.yuji.mydebugapplication.presentation.view.adapter.common.CommonRecyclerViewAdapter
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonKeyValueRow
+import jp.co.yuji.mydebugapplication.presentation.view.compose.CommonListScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
 import jp.co.yuji.mydebugapplication.presentation.view.receiver.BatteryReceiver
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Battery Info Fragment.
  */
-class BatteryInfoFragment : BaseFragment(R.layout.fragment_common) {
+class BatteryInfoFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return BatteryInfoFragment()
         }
     }
-    private lateinit var binding: FragmentCommonBinding
 
-    private lateinit var adapter: CommonRecyclerViewAdapter
+    private var batteryItems by mutableStateOf<List<CommonDto>>(emptyList())
 
     private val receiver = BatteryReceiver(object: BatteryReceiver.OnBatteryChangeListener {
         override fun onBatteryChange(myBatteryInfo: MyBatteryInfo) {
@@ -39,19 +43,27 @@ class BatteryInfoFragment : BaseFragment(R.layout.fragment_common) {
         }
     })
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentCommonBinding.inflate(layoutInflater)
-        binding.recyclerView.layoutManager = LinearLayoutManager(activity)
-
-        if (activity != null) {
-            val list = ArrayList<CommonDto>()
-            adapter = CommonRecyclerViewAdapter(requireActivity(), list)
-            binding.recyclerView.adapter = adapter
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    CommonListScreen(items = batteryItems) { index, item ->
+                        CommonKeyValueRow(
+                            index = index,
+                            title = item.title,
+                            value = item.value,
+                            selectable = true,
+                        )
+                    }
+                }
+            }
         }
-
-        return binding.root
     }
 
     override fun onResume() {
@@ -69,8 +81,7 @@ class BatteryInfoFragment : BaseFragment(R.layout.fragment_common) {
     }
 
     private fun updateView(myBatteryInfo : MyBatteryInfo) {
-        val list = adapter.items
-        list.clear()
+        val list = ArrayList<CommonDto>()
 
         try {
             val batteryLevelFloat = myBatteryInfo.level / myBatteryInfo.scale.toFloat()
@@ -102,7 +113,7 @@ class BatteryInfoFragment : BaseFragment(R.layout.fragment_common) {
         // for LOLLIPOP or more
         appendExtraInfo(list)
 
-        adapter.notifyDataSetChanged()
+        batteryItems = list
     }
 
     private fun getHealthStr(health: Int):String {

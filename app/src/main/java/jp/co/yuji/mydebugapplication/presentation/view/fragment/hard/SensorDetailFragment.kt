@@ -10,16 +10,22 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentSensorDetailBinding
+import jp.co.yuji.mydebugapplication.presentation.view.compose.SensorDetailScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 
 /**
  * Sensor Detail Fragment.
  */
-class SensorDetailFragment : BaseFragment(R.layout.fragment_sensor_detail) {
+class SensorDetailFragment : BaseFragment(0) {
 
     companion object {
 
@@ -36,7 +42,10 @@ class SensorDetailFragment : BaseFragment(R.layout.fragment_sensor_detail) {
         }
     }
 
-    private lateinit var binding: FragmentSensorDetailBinding
+    private var sensorText by mutableStateOf("")
+    private var accuracyChangedText by mutableStateOf("")
+    private var sensorChangeText by mutableStateOf("")
+
     private var sensorManager: SensorManager? = null
     private var sensorType: Int = SENSOR_TYPE_DEFAULT
     private var sensorList: List<Sensor>? = null
@@ -45,7 +54,7 @@ class SensorDetailFragment : BaseFragment(R.layout.fragment_sensor_detail) {
     private var listener = object: SensorEventListener {
 
         override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {
-            binding.accuracyChangedText.text = "type : " + sensor.type.toString() + "\naccuracy : " + accuracy.toString()
+            accuracyChangedText = "type : " + sensor.type.toString() + "\naccuracy : " + accuracy.toString()
         }
 
         override fun onSensorChanged(event: SensorEvent) {
@@ -57,14 +66,16 @@ class SensorDetailFragment : BaseFragment(R.layout.fragment_sensor_detail) {
                     stringBuilder.append("values[" + i.toString() + "] : " + values[i] + "\n")
                 }
             }
-            binding.sensorChangeText.text = stringBuilder.toString()
+            sensorChangeText = stringBuilder.toString()
         }
     }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentSensorDetailBinding.inflate(layoutInflater)
         sensorManager = activity?.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val type = arguments?.getInt(ARG_KEY)
         if (type != null) {
@@ -74,9 +85,21 @@ class SensorDetailFragment : BaseFragment(R.layout.fragment_sensor_detail) {
         sensor = sensorList?.get(0)
 
         if (sensor != null) {
-            binding.sensorText.text = getSensorBaseText(sensor!!)
+            sensorText = getSensorBaseText(sensor!!)
         }
-        return binding.root
+
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    SensorDetailScreen(
+                        sensorText = sensorText,
+                        accuracyChangedText = accuracyChangedText,
+                        sensorChangeText = sensorChangeText,
+                    )
+                }
+            }
+        }
     }
 
     override fun onResume() {

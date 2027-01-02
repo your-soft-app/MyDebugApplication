@@ -8,31 +8,32 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentActivityPinningBinding
+import jp.co.yuji.mydebugapplication.presentation.view.compose.StartPinningActivityScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
 import jp.co.yuji.mydebugapplication.presentation.view.receiver.MyDeviceAdminReceiver
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
- * Pinning Activity Fragment.
+ * Start Pinning Activity Fragment.
  */
-class PinningActivityFragment : BaseFragment(R.layout.fragment_activity_pinning) {
+class StartPinningActivityFragment : BaseFragment(0) {
 
     companion object {
 
         const val ARG_KEY = "arg_key"
 
         fun newInstance(type : Int) : Fragment {
-            val fragment = PinningActivityFragment()
+            val fragment = StartPinningActivityFragment()
             val bundle = Bundle()
-            bundle.putInt(PinningActivityFragment.ARG_KEY, type)
+            bundle.putInt(StartPinningActivityFragment.ARG_KEY, type)
             fragment.arguments = bundle
             return fragment
         }
     }
-    private lateinit var binding: FragmentActivityPinningBinding
-
     enum class PinningType(val type: Int, val strResId: Int)  {
         PINNING(1, R.string.screen_name_pinning),
         LOCK_TASK(2, R.string.screen_name_lock_task)
@@ -42,12 +43,14 @@ class PinningActivityFragment : BaseFragment(R.layout.fragment_activity_pinning)
     private var deviceAdmin : ComponentName? = null
     private var activityManager : ActivityManager? = null
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentActivityPinningBinding.inflate(layoutInflater)
         val type = arguments?.getInt(ARG_KEY)
-        val pinningType = PinningType.values().first { type == it.type }
+        val pinningType = PinningType.entries.first { type == it.type }
         setTitleLazy(pinningType.strResId)
 
         devicePolicyManager = activity?.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager?
@@ -56,19 +59,30 @@ class PinningActivityFragment : BaseFragment(R.layout.fragment_activity_pinning)
         activityManager = activity?.getSystemService(
                 Context.ACTIVITY_SERVICE) as ActivityManager
 
+        val buttonTitle: String
         when (pinningType) {
             PinningType.PINNING -> {
                 startPinning()
-                binding.finishPinningActivityButton.setText(R.string.finish_pinning_activity)
+                buttonTitle = getString(R.string.finish_pinning_activity)
             }
             PinningType.LOCK_TASK -> {
                 startLockTask()
-                binding.finishPinningActivityButton.setText(R.string.finish_lock_task_activity)
+                buttonTitle = getString(R.string.finish_lock_task_activity)
             }
         }
-        binding.finishPinningActivityButton.setOnClickListener { stopPinning() }
 
-        return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    StartPinningActivityScreen(
+                        onFinishPinningActivityClick = { stopPinning() },
+                        buttonTitle = buttonTitle
+                    )
+                }
+            }
+        }
+
     }
 
     override fun getTitle(): Int {

@@ -9,7 +9,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentContainerView
 import jp.co.yuji.mydebugapplication.R
 import jp.co.yuji.mydebugapplication.presentation.view.compose.PinningActivityScreen
-import jp.co.yuji.mydebugapplication.presentation.view.fragment.other.PinningActivityFragment
+import jp.co.yuji.mydebugapplication.presentation.view.fragment.other.StartPinningActivityFragment
 import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
@@ -21,7 +21,7 @@ class PinningActivity : BaseActivity() {
 
         const val ARG_KEY = "arg_key"
 
-        fun startActivity(activity : Activity, pinningType : PinningActivityFragment.PinningType) {
+        fun startActivity(activity : Activity, pinningType : StartPinningActivityFragment.PinningType) {
             val intent = Intent(activity, PinningActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             intent.putExtra(ARG_KEY, pinningType.type)
@@ -34,7 +34,7 @@ class PinningActivity : BaseActivity() {
 
         val pinningType = intent.getIntExtra(
             ARG_KEY,
-            PinningActivityFragment.PinningType.PINNING.type,
+            StartPinningActivityFragment.PinningType.PINNING.type,
         )
         setContent {
             MyDebugApplicationTheme {
@@ -49,7 +49,7 @@ class PinningActivity : BaseActivity() {
                                         override fun onViewAttachedToWindow(view: View) {
                                             view.removeOnAttachStateChangeListener(this)
                                             if (supportFragmentManager.findFragmentById(R.id.container) == null) {
-                                                val fragment = PinningActivityFragment.newInstance(pinningType)
+                                                val fragment = StartPinningActivityFragment.newInstance(pinningType)
                                                 supportFragmentManager.beginTransaction()
                                                     .replace(R.id.container, fragment)
                                                     .commit()

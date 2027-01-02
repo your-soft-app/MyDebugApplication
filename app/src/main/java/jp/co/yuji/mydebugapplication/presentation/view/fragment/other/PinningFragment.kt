@@ -12,24 +12,26 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.Toast
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import jp.co.yuji.mydebugapplication.R
-import jp.co.yuji.mydebugapplication.databinding.FragmentPinningBinding
 import jp.co.yuji.mydebugapplication.presentation.view.activity.PinningActivity
+import jp.co.yuji.mydebugapplication.presentation.view.compose.PinningScreen
 import jp.co.yuji.mydebugapplication.presentation.view.fragment.BaseFragment
 import jp.co.yuji.mydebugapplication.presentation.view.receiver.MyDeviceAdminReceiver
+import jp.co.yuji.mydebugapplication.presentation.view.theme.MyDebugApplicationTheme
 
 /**
  * Pinning Fragment.
  */
-class PinningFragment : BaseFragment(R.layout.fragment_pinning) {
+class PinningFragment : BaseFragment(0) {
 
     companion object {
         fun newInstance() : Fragment {
             return PinningFragment()
         }
     }
-    private lateinit var binding: FragmentPinningBinding
 
     private var devicePolicyManager : DevicePolicyManager? = null
 
@@ -42,10 +44,13 @@ class PinningFragment : BaseFragment(R.layout.fragment_pinning) {
     private var stopLockTaskButton : Button? = null
     private var startLockTaskActivityButton : Button? = null
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
-                              savedInstanceState: Bundle?): View? {
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        binding = FragmentPinningBinding.inflate(layoutInflater)
 
         devicePolicyManager = activity?.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager?
         deviceAdmin = ComponentName(requireActivity(), MyDeviceAdminReceiver::class.java)
@@ -53,23 +58,18 @@ class PinningFragment : BaseFragment(R.layout.fragment_pinning) {
         activityManager = activity?.getSystemService(
                 Context.ACTIVITY_SERVICE) as ActivityManager
 
-        binding.startPinningButton.setOnClickListener { startPinning() }
-        binding.stopPinningButton.setOnClickListener { stopPinning() }
-        binding.startPinningActivityButton.setOnClickListener { startPinningActivity() }
-
-//        setDeviceOwnerView(view)
-//        setDeviceOwnerStatus(view.isDeviceOwnerTextView)
-
-//        if (isDeviceOwner()) {
-//            view.clearDeviceOwnerButton?.setOnClickListener { clearDeviceOwner() }
-//            view.startLockTaskButton?.setOnClickListener { startLockTask() }
-//            view.stopLockTaskButton?.setOnClickListener { stopLockTask() }
-//            view.startLockTaskActivityButton?.setOnClickListener { startLockTaskActivity() }
-//        } else {
-//            disableButton()
-//        }
-
-        return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                MyDebugApplicationTheme {
+                    PinningScreen(
+                        onStartPinningClick = { startPinning() },
+                        onStopPinningClick = { stopPinning() },
+                        onStartPinningActivityClick = { startPinningActivity() },
+                    )
+                }
+            }
+        }
     }
 
     override fun getTitle(): Int {
@@ -95,7 +95,9 @@ class PinningFragment : BaseFragment(R.layout.fragment_pinning) {
 
     private fun startPinningActivity() {
         if (activity != null) {
-            PinningActivity.startActivity(requireActivity(), PinningActivityFragment.PinningType.PINNING)
+            PinningActivity.startActivity(
+                requireActivity(),
+                StartPinningActivityFragment.PinningType.PINNING)
         }
     }
 
@@ -108,6 +110,7 @@ class PinningFragment : BaseFragment(R.layout.fragment_pinning) {
             }
         }
     }
+
 
     @TargetApi(Build.VERSION_CODES.LOLLIPOP)
     private fun startLockTask() {
@@ -122,9 +125,13 @@ class PinningFragment : BaseFragment(R.layout.fragment_pinning) {
         stopPinning()
     }
 
+
     private fun startLockTaskActivity() {
         if (activity != null) {
-            PinningActivity.startActivity(requireActivity(), PinningActivityFragment.PinningType.LOCK_TASK)
+            PinningActivity.startActivity(
+                requireActivity(),
+                StartPinningActivityFragment.PinningType.LOCK_TASK
+            )
         }
     }
 
@@ -136,23 +143,11 @@ class PinningFragment : BaseFragment(R.layout.fragment_pinning) {
         execute()
     }
 
-//    private fun setDeviceOwnerStatus(@NonNull view: TextView) {
-//        val stringResId = if (isDeviceOwner()) R.string.is_device_owner_status_true else R.string.is_device_owner_status_false
-//        view.setText(stringResId)
-//    }
-
     private fun isDeviceOwner() : Boolean {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2
                 && devicePolicyManager != null
                 && devicePolicyManager!!.isDeviceOwnerApp(activity?.packageName)
     }
-
-//    private fun setDeviceOwnerView(@NonNull view: View) {
-//        clearDeviceOwnerButton = view.clearDeviceOwnerButton
-//        startLockTaskButton = view.startLockTaskButton
-//        stopLockTaskButton = view.stopLockTaskButton
-//        startLockTaskActivityButton = view.startLockTaskActivityButton
-//    }
 
     private fun disableButton() {
         clearDeviceOwnerButton?.isEnabled = false
@@ -160,5 +155,7 @@ class PinningFragment : BaseFragment(R.layout.fragment_pinning) {
         stopLockTaskButton?.isEnabled = false
         startLockTaskActivityButton?.isEnabled = false
     }
+
+
 
 }
